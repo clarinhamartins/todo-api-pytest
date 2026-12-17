@@ -264,6 +264,21 @@ def test_filtrar_tarefas_por_concluida_sem_resultados(client: TestClient, tarefa
     assert response.json()["tarefas"] == []
 
 
+def test_filtrar_tarefas_pendentes_sem_resultados(client: TestClient, tarefa_criada: dict):
+    client.put(
+        f"/tarefas/{tarefa_criada['id']}",
+        json={
+            "titulo": tarefa_criada["titulo"],
+            "descricao": tarefa_criada["descricao"],
+            "concluida": True,
+            "tags": tarefa_criada["tags"],
+        },
+    )
+    response = client.get("/tarefas?concluida=false")
+    assert response.status_code == 200
+    assert response.json()["tarefas"] == []
+
+
 def test_filtrar_tarefas_por_tag(client: TestClient, tarefas_cadastradas: list[dict]):
     response = client.get("/tarefas?tag=python")
     assert response.status_code == 200
