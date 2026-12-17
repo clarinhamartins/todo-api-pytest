@@ -2,15 +2,15 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from src.main import app, reset_db
+from main import app, banco
 
 
 @pytest.fixture(autouse=True)
 def limpar_banco():
     """Garante isolamento entre os testes limpando o banco em memória antes e depois."""
-    reset_db()
+    banco.clear()
     yield
-    reset_db()
+    banco.clear()
 
 
 @pytest.fixture
@@ -31,10 +31,10 @@ def dados_tarefa_valida() -> dict:
 
 @pytest.fixture
 def tarefa_criada(client: TestClient, dados_tarefa_valida: dict) -> dict:
-    """Cria uma tarefa na API e retorna o JSON da tarefa criada."""
+    """Cria uma tarefa na API e retorna o objeto da tarefa criada."""
     response = client.post("/tarefas", json=dados_tarefa_valida)
     assert response.status_code == 201
-    return response.json()
+    return response.json()["tarefa"]
 
 
 @pytest.fixture
@@ -68,17 +68,22 @@ def tarefas_cadastradas(client: TestClient) -> list[dict]:
         time.sleep(0.01)  # Garante timestamps distintos para ordenação determinística
         resp = client.post("/tarefas", json=item)
         assert resp.status_code == 201
-        criadas.append(resp.json())
+        criadas.append(resp.json()["tarefa"])
 
     # Marca a primeira e a terceira tarefas como concluídas (em momentos distintos)
-    time.sleep(0.01)
-    resp_upd_1 = client.put(f"/tarefas/{criadas[0]['id']}", json={"concluida": True})
-    assert resp_upd_1.status_code == 200
-    criadas[0] = resp_upd_1.json()
-
-    time.sleep(0.01)
-    resp_upd_3 = client.put(f"/tarefas/{criadas[2]['id']}", json={"concluida": True})
-    assert resp_upd_3.status_code == 200
-    criadas[2] = resp_upd_3.json()
+    for idx in (0, 2):
+        time.sleep(0.01)
+        t = criadas[idx]
+        resp_upd = client.put(
+            f"/tarefas/{t['id']}",
+            json={
+                "titulo": t["titulo"],
+                "descricao": t["descricao"],
+                "concluida": True,
+                "tags": t["tags"],
+            },
+        )
+        assert resp_upd.status_code == 200
+        criadas[idx] = resp_upd.json()["tarefa"]
 
     return criadas
