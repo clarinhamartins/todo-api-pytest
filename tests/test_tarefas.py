@@ -1,0 +1,329 @@
+import time
+import pytest
+from fastapi.testclient import TestClient
+
+CAMPOS_OBRIGATORIOS = {
+    "id",
+    "titulo",
+    "descricao",
+    "concluida",
+    "tags",
+    "data_criacao",
+    "data_atualizacao",
+}
+
+
+# =====================================================================
+# 3.1. Testes de criação de tarefas (POST /tarefas)
+# =====================================================================
+
+
+def test_criar_tarefa_com_dados_validos(client: TestClient, dados_tarefa_valida: dict):
+    response = client.post("/tarefas", json=dados_tarefa_valida)
+    assert response.status_code == 201
+
+    dados = response.json()
+    assert CAMPOS_OBRIGATORIOS.issubset(dados.keys())
+    assert isinstance(dados["id"], int)
+    assert dados["titulo"] == dados_tarefa_valida["titulo"]
+    assert dados["descricao"] == dados_tarefa_valida["descricao"]
+    assert dados["concluida"] is False
+    assert dados["tags"] == dados_tarefa_valida["tags"]
+    assert dados["data_criacao"] is not None
+    assert dados["data_atualizacao"] is not None
+
+
+def test_criar_tarefa_gera_id_automatico_sequencial(client: TestClient):
+    resp1 = client.post("/tarefas", json={"titulo": "Primeira tarefa"})
+    resp2 = client.post("/tarefas", json={"titulo": "Segunda tarefa"})
+
+    assert resp1.status_code == 201
+    assert resp2.status_code == 201
+    assert resp1.json()["id"] != resp2.json()["id"]
+    assert resp2.json()["id"] > resp1.json()["id"]
+
+
+def test_criar_tarefa_inicia_nao_concluida(client: TestClient):
+    response = client.post("/tarefas", json={"titulo": "Tarefa pendente"})
+    assert response.status_code == 201
+    assert response.json()["concluida"] is False
+
+
+def test_criar_tarefa_com_varias_tags(client: TestClient):
+    tags = ["python", "pytest", "api", "backend"]
+    response = client.post(
+        "/tarefas",
+        json={"titulo": "Tarefa com múltiplas tags", "tags": tags},
+    )
+    assert response.status_code == 201
+    assert response.json()["tags"] == tags
+
+
+def test_criar_tarefa_sem_titulo_retorna_erro(client: TestClient):
+    response = client.post("/tarefas", json={"descricao": "Sem título"})
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+# =====================================================================
+# 3.2. Testes de consulta de tarefas (GET /tarefas e GET /tarefas/{id})
+# =====================================================================
+
+
+def test_listar_tarefas_vazia_quando_nao_ha_cadastro(client: TestClient):
+    response = client.get("/tarefas")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_listar_todas_tarefas_cadastradas(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas")
+    assert response.status_code == 200
+
+    dados = response.json()
+    assert len(dados) == len(tarefas_cadastradas)
+    for tarefa in dados:
+        assert CAMPOS_OBRIGATORIOS.issubset(tarefa.keys())
+
+
+def test_consultar_tarefa_existente(client: TestClient, tarefa_criada: dict):
+    tarefa_id = tarefa_criada["id"]
+    response = client.get(f"/tarefas/{tarefa_id}")
+    assert response.status_code == 200
+
+    dados = response.json()
+    assert dados["id"] == tarefa_id
+    assert dados["titulo"] == tarefa_criada["titulo"]
+    assert dados["descricao"] == tarefa_criada["descricao"]
+    assert dados["tags"] == tarefa_criada["tags"]
+
+
+def test_consultar_tarefa_inexistente(client: TestClient):
+    response = client.get("/tarefas/9999")
+    assert response.status_code == 404
+    assert "detail" in response.json()
+
+
+# =====================================================================
+# 3.3. Testes de atualização de tarefas (PUT /tarefas/{id})
+# =====================================================================
+
+
+def test_atualizar_titulo_e_descricao(client: TestClient, tarefa_criada: dict):
+    tarefa_id = tarefa_criada["id"]
+    payload = {
+        "titulo": "Título atualizado",
+        "descricao": "Nova descrição da tarefa",
+    }
+    response = client.put(f"/tarefas/{tarefa_id}", json=payload)
+    assert response.status_code == 200
+
+    dados = response.json()
+    assert dados["titulo"] == payload["titulo"]
+    assert dados["descricao"] == payload["descricao"]
+
+
+def test_atualizar_estado_para_concluida(client: TestClient, tarefa_criada: dict):
+    tarefa_id = tarefa_criada["id"]
+    response = client.put(f"/tarefas/{tarefa_id}", json={"concluida": True})
+    assert response.status_code == 200
+    assert response.json()["concluida"] is True
+
+
+def test_atualizar_tags_da_tarefa(client: TestClient, tarefa_criada: dict):
+    tarefa_id = tarefa_criada["id"]
+    novas_tags = ["urgente", "revisao"]
+    response = client.put(f"/tarefas/{tarefa_id}", json={"tags": novas_tags})
+    assert response.status_code == 200
+    assert response.json()["tags"] == novas_tags
+
+
+def test_atualizar_data_atualizacao_e_preservar_data_criacao(
+    client: TestClient, tarefa_criada: dict
+):
+    tarefa_id = tarefa_criada["id"]
+    time.sleep(0.02)
+
+    response = client.put(f"/tarefas/{tarefa_id}", json={"titulo": "Alterada"})
+    assert response.status_code == 200
+
+    dados = response.json()
+    assert dados["data_criacao"] == tarefa_criada["data_criacao"]
+    assert dados["data_atualizacao"] != tarefa_criada["data_atualizacao"]
+
+
+def test_atualizar_tarefa_inexistente(client: TestClient):
+    response = client.put("/tarefas/9999", json={"titulo": "Não existe"})
+    assert response.status_code == 404
+    assert "detail" in response.json()
+
+
+# =====================================================================
+# 3.4. Testes de exclusão de tarefas (DELETE /tarefas/{id})
+# =====================================================================
+
+
+def test_excluir_tarefa_existente(client: TestClient, tarefa_criada: dict):
+    tarefa_id = tarefa_criada["id"]
+
+    resp_delete = client.delete(f"/tarefas/{tarefa_id}")
+    assert resp_delete.status_code == 204
+
+    resp_lista = client.get("/tarefas")
+    assert resp_lista.status_code == 200
+    assert all(t["id"] != tarefa_id for t in resp_lista.json())
+
+    resp_get = client.get(f"/tarefas/{tarefa_id}")
+    assert resp_get.status_code == 404
+
+
+def test_excluir_tarefa_inexistente(client: TestClient):
+    response = client.delete("/tarefas/9999")
+    assert response.status_code == 404
+    assert "detail" in response.json()
+
+
+# =====================================================================
+# 4. Testes de filtros e combinação de filtros (GET /tarefas)
+# =====================================================================
+
+
+def test_filtrar_tarefas_concluidas(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?concluida=true")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 2
+    assert all(t["concluida"] is True for t in dados)
+
+
+def test_filtrar_tarefas_pendentes(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?concluida=false")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 2
+    assert all(t["concluida"] is False for t in dados)
+
+
+def test_filtrar_tarefas_por_concluida_sem_resultados(client: TestClient, tarefa_criada: dict):
+    response = client.get("/tarefas?concluida=true")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_filtrar_tarefas_por_tag(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?tag=python")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 2
+    assert all("python" in t["tags"] for t in dados)
+
+
+def test_filtrar_tarefas_por_tag_sem_resultados(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?tag=inexistente")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_filtrar_tarefas_por_titulo(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?titulo=python")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 1
+    assert "python" in dados[0]["titulo"].lower()
+
+
+def test_filtrar_tarefas_por_titulo_sem_resultados(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?titulo=naoexiste")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_combinar_filtros_pendente_e_tag(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?concluida=false&tag=python")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 1
+    assert all(t["concluida"] is False and "python" in t["tags"] for t in dados)
+
+
+def test_combinar_filtros_com_ordenacao(client: TestClient, tarefas_cadastradas: list[dict]):
+    # Adiciona mais uma tarefa pendente com tag python para validar ordenação após filtro
+    time.sleep(0.01)
+    client.post("/tarefas", json={"titulo": "Testar filtros em Python", "tags": ["python"]})
+
+    response = client.get("/tarefas?concluida=false&tag=python&ordenar_por=data_criacao&ordem=desc")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == 2
+    assert all(t["concluida"] is False and "python" in t["tags"] for t in dados)
+    assert dados[0]["data_criacao"] >= dados[1]["data_criacao"]
+
+
+# =====================================================================
+# 5. Testes de ordenação (GET /tarefas?ordenar_por=...&ordem=...)
+# =====================================================================
+
+
+@pytest.mark.parametrize(
+    "campo,ordem",
+    [
+        ("data_criacao", "asc"),
+        ("data_criacao", "desc"),
+        ("data_atualizacao", "asc"),
+        ("data_atualizacao", "desc"),
+        ("titulo", "asc"),
+        ("titulo", "desc"),
+        ("id", "asc"),
+        ("id", "desc"),
+    ],
+)
+def test_ordenar_tarefas(
+    client: TestClient, tarefas_cadastradas: list[dict], campo: str, ordem: str
+):
+    response = client.get(f"/tarefas?ordenar_por={campo}&ordem={ordem}")
+    assert response.status_code == 200
+    dados = response.json()
+    assert len(dados) == len(tarefas_cadastradas)
+
+    valores = [t[campo].lower() if campo == "titulo" else t[campo] for t in dados]
+    esperado = sorted(valores, reverse=(ordem == "desc"))
+    assert valores == esperado
+
+
+# =====================================================================
+# 6. Testes de validação e tratamento de erros
+# =====================================================================
+
+
+def test_erro_ao_criar_tarefa_com_titulo_vazio(client: TestClient):
+    response = client.post("/tarefas", json={"titulo": "   "})
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_erro_tipo_invalido_campo_concluida_na_atualizacao(
+    client: TestClient, tarefa_criada: dict
+):
+    tarefa_id = tarefa_criada["id"]
+    response = client.put(
+        f"/tarefas/{tarefa_id}",
+        json={"concluida": "texto_invalido"},
+    )
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_erro_tipo_invalido_filtro_concluida(client: TestClient):
+    response = client.get("/tarefas?concluida=talvez")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+def test_erro_parametro_ordenacao_invalido(client: TestClient):
+    resp_campo = client.get("/tarefas?ordenar_por=campo_inexistente")
+    assert resp_campo.status_code == 422
+    assert "detail" in resp_campo.json()
+
+    resp_ordem = client.get("/tarefas?ordenar_por=id&ordem=aleatoria")
+    assert resp_ordem.status_code == 422
+    assert "detail" in resp_ordem.json()
