@@ -222,8 +222,8 @@ def test_excluir_tarefa_existente(client: TestClient, tarefa_criada: dict):
     tarefa_id = tarefa_criada["id"]
 
     resp_delete = client.delete(f"/tarefas/{tarefa_id}")
-    assert resp_delete.status_code == 200
-    assert "mensagem" in resp_delete.json()
+    assert resp_delete.status_code == 204
+    assert resp_delete.content == b""
 
     resp_lista = client.get("/tarefas")
     assert resp_lista.status_code == 200

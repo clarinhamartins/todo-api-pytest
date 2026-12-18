@@ -243,7 +243,7 @@ def atualizar_tarefa(
 # DELETE - Excluir tarefa
 # ============================================================
 
-@app.delete("/tarefas/{id}")
+@app.delete("/tarefas/{id}", status_code=204)
 def excluir_tarefa(id: int):
 
     for indice, tarefa in enumerate(banco):
@@ -252,9 +252,7 @@ def excluir_tarefa(id: int):
 
             banco.pop(indice)
 
-            return {
-                "mensagem": "Tarefa excluída com sucesso!"
-            }
+            return
 
     raise HTTPException(
         status_code=404,
