@@ -1,4 +1,6 @@
 import time
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -332,6 +334,85 @@ def test_combinar_filtros_com_ordenacao(client: TestClient, tarefas_cadastradas:
     assert len(dados) == 2
     assert all(t["concluida"] is False and "python" in t["tags"] for t in dados)
     assert dados[0]["data_criacao"] >= dados[1]["data_criacao"]
+
+
+# =====================================================================
+# Testes de paginação (GET /tarefas?pagina=...&limite=...)
+# =====================================================================
+
+
+def test_paginacao_primeira_pagina(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?pagina=1&limite=2&ordenar_por=id&ordem=asc")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pagina"] == 1
+    assert body["limite"] == 2
+    assert body["total"] == len(tarefas_cadastradas)
+    assert [t["id"] for t in body["tarefas"]] == [t["id"] for t in tarefas_cadastradas[:2]]
+
+
+def test_paginacao_segunda_pagina(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?pagina=2&limite=3&ordenar_por=id&ordem=asc")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pagina"] == 2
+    assert body["total"] == len(tarefas_cadastradas)
+    assert [t["id"] for t in body["tarefas"]] == [t["id"] for t in tarefas_cadastradas[3:]]
+
+
+def test_paginacao_pagina_alem_do_total_retorna_vazia(
+    client: TestClient, tarefas_cadastradas: list[dict]
+):
+    response = client.get("/tarefas?pagina=10&limite=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tarefas"] == []
+    assert body["total"] == len(tarefas_cadastradas)
+
+
+@pytest.mark.parametrize("query", ["pagina=0", "limite=0", "limite=101"])
+def test_paginacao_parametros_invalidos(client: TestClient, query: str):
+    response = client.get(f"/tarefas?{query}")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+# =====================================================================
+# Testes de consulta por período (GET /tarefas?data_inicio=...&data_fim=...)
+# =====================================================================
+
+
+def test_filtrar_por_periodo_com_resultados(client: TestClient, tarefas_cadastradas: list[dict]):
+    hoje = date.today()
+    inicio = hoje - timedelta(days=1)
+    fim = hoje + timedelta(days=1)
+    response = client.get(f"/tarefas?data_inicio={inicio}&data_fim={fim}")
+    assert response.status_code == 200
+    dados = response.json()["tarefas"]
+    assert len(dados) == len(tarefas_cadastradas)
+    for t in dados:
+        assert inicio.isoformat() <= t["data_criacao"][:10] <= fim.isoformat()
+
+
+def test_filtrar_por_periodo_sem_resultados(client: TestClient, tarefas_cadastradas: list[dict]):
+    response = client.get("/tarefas?data_inicio=2000-01-01&data_fim=2000-12-31")
+    assert response.status_code == 200
+    assert response.json()["tarefas"] == []
+
+
+def test_filtrar_por_data_inicio_futura_sem_resultados(
+    client: TestClient, tarefas_cadastradas: list[dict]
+):
+    amanha = date.today() + timedelta(days=1)
+    response = client.get(f"/tarefas?data_inicio={amanha}")
+    assert response.status_code == 200
+    assert response.json()["tarefas"] == []
+
+
+def test_filtrar_por_periodo_data_invalida(client: TestClient):
+    response = client.get("/tarefas?data_inicio=nao-e-data")
+    assert response.status_code == 422
+    assert "detail" in response.json()
 
 
 # =====================================================================
