@@ -77,7 +77,7 @@ Desenvolvimento da API REST de Gerenciamento de Tarefas (*To-Do List*) e Suíte 
 | `GET` | `/tarefas` | Lista tarefas com paginação, filtros, ordenação e período |
 | `GET` | `/tarefas/{id}` | Consulta uma tarefa pelo ID (`200 OK` ou `404 Not Found`) |
 | `PUT` | `/tarefas/{id}` | Atualiza os dados da tarefa e renova `data_atualizacao` (`200 OK` ou `404 Not Found`) |
-| `DELETE` | `/tarefas/{id}` | Remove uma tarefa pelo ID (`200 OK` ou `404 Not Found`) |
+| `DELETE` | `/tarefas/{id}` | Remove uma tarefa pelo ID (`204 No Content` ou `404 Not Found`) |
 
 ### Query Parameters (`GET /tarefas`)
 
@@ -112,7 +112,7 @@ Os testes estão organizados em `tests/conftest.py` e `tests/test_tarefas.py`, u
 | **Consulta** | `GET /tarefas`, `GET /tarefas/{id}` | Listagem vazia, listagem completa, quantidade e campos retornados, busca por ID e `404` para ID inexistente |
 | **Atualização** | `PUT /tarefas/{id}` | Alteração de título/descrição, mudança para `concluida = true`, atualização de tags, preservação de `data_criacao`, atualização de `data_atualizacao` e `404` |
 | **Exclusão** | `DELETE /tarefas/{id}` | Exclusão de tarefa existente, remoção da listagem, `404` ao consultar após excluir e `404` para ID inexistente |
-| **Filtros** | `GET /tarefas?...` | `concluida=true`, `concluida=false`, `tag=python`, `titulo=python` (com e sem resultados), combinação de filtros e filtro + ordenação |
+| **Filtros** | `GET /tarefas?...` | `concluida=true`, `concluida=false`, `tag=python`, `titulo=python` (com e sem resultados), paginação, consulta por período, combinação de filtros e filtro + ordenação |
 | **Ordenação** | `GET /tarefas?ordenar_por=...&ordem=...` | Ordenação `asc` e `desc` por `data_criacao`, `data_atualizacao`, `titulo` e `id` |
 | **Erros e Validação** | Todos | Tipo inválido no campo `concluida` (`422`), filtro booleano inválido (`422`) e parâmetros de ordenação inválidos (`422`) |
 
