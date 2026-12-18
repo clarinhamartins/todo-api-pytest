@@ -15,24 +15,15 @@ Desenvolvimento da API REST de Gerenciamento de Tarefas (*To-Do List*) e Suíte 
 
 ---
 
-## 👥 Integrantes
-
-| Nome | Participação |
-|------|--------------|
-| 🎓 Antonio Carlos Gomes | Desenvolvimento da API base e integração do projeto |
-| 🎓 Maria Clara Almeida Martins | Desenvolvimento da API base e suíte de testes automatizados com Pytest |
-| 🎓 Douglas Leone Cunha Pinheiro | Desenvolvimento da API base e validação de requisitos |
-
----
-
 ## 📚 Contexto Acadêmico
 
 | Campo | Informação |
 |-------|------------|
-| **Disciplina** | Programação para Internet II |
+| **Aluna** | Maria Clara Almeida Martins |
 | **Professor** | Jonathas Jivago |
+| **Disciplina** | Programação para Internet II |
 | **Atividades** | 1. Desenvolvimento de API REST (To-Do List)<br>2. Testes Automatizados com Pytest |
-| **Modalidade** | Trio |
+| **Modalidade** | Individual |
 
 ---
 
