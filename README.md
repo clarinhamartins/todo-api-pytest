@@ -109,7 +109,7 @@ uv run pytest -v
 ### Executar a API localmente (opcional)
 
 ```bash
-uv run fastapi dev main.py
+uv run fastapi dev src/main.py
 ```
 
 A API estará disponível em **http://127.0.0.1:8000** (e a documentação interativa em `/docs`).
@@ -120,8 +120,9 @@ A API estará disponível em **http://127.0.0.1:8000** (e a documentação inter
 
 ```text
 todo-api-pytest/
-├── main.py                  # Rotas e lógica da API To-Do List
-├── schemas.py               # Modelos Pydantic (schemas de entrada e saída)
+├── src/
+│   ├── main.py              # Rotas e lógica da API To-Do List
+│   └── schemas.py           # Modelos Pydantic (schemas de entrada e saída)
 ├── tests/
 │   ├── __init__.py
 │   ├── conftest.py          # Fixtures do Pytest (TestClient e massa de dados)
